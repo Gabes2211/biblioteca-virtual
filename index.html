@@ -950,6 +950,15 @@ main{
 .reader.modo-video .reader-body{
     container-type:size;
 }
+/* Reels do Instagram: player vertical, centralizado */
+.reader.modo-video.modo-instagram .reader-body iframe{
+    width:min(100%, 430px, calc((100cqh - 190px) * .5625));
+    min-width:min(100%, 320px);
+    height:100%;
+    max-height:none;
+    aspect-ratio:auto;
+    background:#fff;
+}
 
 /* lombada: dá a impressão de livro de verdade */
 .cover::before,.book::before{
@@ -2453,6 +2462,16 @@ O vídeo continua no YouTube; o site só mostra o player.
 
 Opcional: categoria:"didaticos" -> o vídeo aparece nessa categoria
 em vez de "Vídeos".
+
+Reels do Instagram: use "instagram" no lugar de "youtube" e
+indique uma capa (o Instagram não fornece miniatura fixa):
+
+{
+    titulo:"Nome do reel",
+    autor:"Jornal Azevedo",
+    instagram:"https://www.instagram.com/reel/XXXXXXXXXXX/",
+    capa:"capas/nome-da-capa.jpg"
+},
 */
 
 const videos = [
@@ -2485,6 +2504,64 @@ const videos = [
     autor:"Kardu Will",
     categoria:"escola",
     youtube:"https://youtu.be/dINzOyA78Fk"
+},
+
+/* ----- Nossa Escola: Reels do Jornal Azevedo (@jornalazevedo, Instagram) ----- */
+
+{
+    titulo:"Conheça a escola por dentro",
+    autor:"Jornal Azevedo",
+    categoria:"escola",
+    instagram:"https://www.instagram.com/reel/DhEYSnVgBeV/",
+    capa:"capas/jornal-azevedo-escola-por-dentro.jpg"
+},
+
+{
+    titulo:"Aula da Saudade do Terceirão 2026",
+    autor:"Jornal Azevedo",
+    categoria:"escola",
+    instagram:"https://www.instagram.com/reel/DhBXM9pSSyh/",
+    capa:"capas/jornal-azevedo-aula-da-saudade-2026.jpg"
+},
+
+{
+    titulo:"Vem conhecer o Centro Educa Mais Aluísio Azevedo",
+    autor:"Jornal Azevedo",
+    categoria:"escola",
+    instagram:"https://www.instagram.com/reel/Dg06F6IAx6m/",
+    capa:"capas/jornal-azevedo-vem-conhecer.jpg"
+},
+
+{
+    titulo:"Miss e Mister Estudantil Caxias 2026",
+    autor:"Jornal Azevedo",
+    categoria:"escola",
+    instagram:"https://www.instagram.com/reel/DgZ7h53BHkr/",
+    capa:"capas/jornal-azevedo-miss-e-mister-2026.jpg"
+},
+
+{
+    titulo:"II Feira de Profissões",
+    autor:"Jornal Azevedo",
+    categoria:"escola",
+    instagram:"https://www.instagram.com/reel/DgNTCCwOWbz/",
+    capa:"capas/jornal-azevedo-feira-de-profissoes.jpg"
+},
+
+{
+    titulo:"Dia da Consciência Negra",
+    autor:"Jornal Azevedo",
+    categoria:"escola",
+    instagram:"https://www.instagram.com/reel/DgFVKghB1gk/",
+    capa:"capas/jornal-azevedo-consciencia-negra.jpg"
+},
+
+{
+    titulo:"1ª Corrida Vida em Foco",
+    autor:"Jornal Azevedo",
+    categoria:"escola",
+    instagram:"https://www.instagram.com/reel/DfU3UiIpo9Z/",
+    capa:"capas/jornal-azevedo-corrida-vida-em-foco.jpg"
 },
 
 /* ----- Literatura: análises e aulas sobre os livros do acervo (ficam na categoria do autor) ----- */
@@ -2562,18 +2639,28 @@ function idDoYoutube(link){
     return m ? m[1] : "";
 }
 
+/* Reels e posts do Instagram: o código do post (instagram.com/reel/CODIGO/) */
+function idDoInstagram(link){
+    const m = String(link || "").match(/instagram\.com\/(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]+)/);
+    return m ? m[1] : "";
+}
+
 if (typeof videos !== "undefined" && Array.isArray(videos)) {
     const vistos = new Set();
     videos.forEach(v => {
-        const id = idDoYoutube(v && v.youtube);
-        if (!id || vistos.has(id)) return;
-        vistos.add(id);
+        if (!v) return;
+        const ig = v.instagram ? idDoInstagram(v.instagram) : "";
+        const id = ig || idDoYoutube(v.youtube);
+        const chave = (ig ? "ig:" : "yt:") + id;
+        if (!id || vistos.has(chave)) return;
+        vistos.add(chave);
         livros.push({
             titulo: v.titulo || "Vídeo",
             autor: v.autor || "",
             categoria: v.categoria || "videos",
             video: id,
-            capa: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
+            plataforma: ig ? "instagram" : "youtube",
+            capa: v.capa || (ig ? "" : "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"),
             vitrine: false
         });
     });
@@ -2581,7 +2668,7 @@ if (typeof videos !== "undefined" && Array.isArray(videos)) {
 
 livros.forEach((l, i) => {
     l.categoria = l.categoria || "outros";
-    l.id = l.video ? "yt:" + l.video : (l.pdf || "livro-" + i);
+    l.id = l.video ? (l.plataforma === "instagram" ? "ig:" : "yt:") + l.video : (l.pdf || "livro-" + i);
     l.ordem = i;
     l.indice = normalizar([l.titulo, l.autor, nomeCategoria(l.categoria)].join(" "));
 });
@@ -2649,7 +2736,7 @@ function capaGerada(livro){
 }
 
 function montarCapa(alvo, livro, imediata){
-    if (livro.video) {
+    if (livro.video && livro.plataforma !== "instagram") {
         /* miniatura 16:9 centralizada sobre um fundo desfocado, no formato das capas */
         const fundo = el("div", "video-fundo");
         fundo.style.backgroundImage = 'url("' + livro.capa + '")';
@@ -2946,29 +3033,34 @@ function abrirVideo(livro){
     livroAberto = livro;
     lTitulo.textContent = livro.titulo;
     lAutor.textContent = livro.autor || "";
-    lAba.href = "https://www.youtube.com/watch?v=" + livro.video;
-    lAba.title = "Assistir no YouTube";
+    const insta = livro.plataforma === "instagram";
+    lAba.href = insta ? "https://www.instagram.com/reel/" + livro.video + "/" : "https://www.youtube.com/watch?v=" + livro.video;
+    lAba.title = insta ? "Ver no Instagram" : "Assistir no YouTube";
     lBaixar.hidden = true;
     leitor.classList.add("modo-video");
+    leitor.classList.toggle("modo-instagram", insta);
     lCarregandoTexto.textContent = "Abrindo o vídeo...";
     pintarFavLeitor();
 
     lCarregando.hidden = false;
-    lPdf.title = "Player do YouTube";
+    lPdf.title = insta ? "Player do Instagram" : "Player do YouTube";
     leitor.hidden = false;
     document.body.classList.add("lendo");
     history.pushState({ leitor:true }, "");
     lFechar.focus();
     /* carrega o player só depois que o painel aparece, para ele nascer no tamanho certo */
     requestAnimationFrame(() => {
-        if (livroAberto === livro) lPdf.src = "https://www.youtube.com/embed/" + livro.video + "?autoplay=1&rel=0";
+        if (livroAberto !== livro) return;
+        lPdf.src = insta
+            ? "https://www.instagram.com/reel/" + livro.video + "/embed/"
+            : "https://www.youtube.com/embed/" + livro.video + "?autoplay=1&rel=0";
     });
 }
 
 function esconderLeitor(){
     leitor.hidden = true;
     lPdf.src = "about:blank";
-    leitor.classList.remove("modo-video");
+    leitor.classList.remove("modo-video", "modo-instagram");
     lBaixar.hidden = false;
     lAba.title = "Abrir em nova aba";
     lPdf.title = "Leitor de PDF";
